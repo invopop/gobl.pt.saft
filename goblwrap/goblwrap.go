@@ -98,9 +98,9 @@ func (o *orderWrap) GetCode() cbc.Code                  { return o.Code }
 func (o *orderWrap) SetCode(code cbc.Code)              { o.Code = code }
 func (o *orderWrap) GetSeries() cbc.Code                { return o.Series }
 func (o *orderWrap) GetIssueDate() cal.Date             { return o.IssueDate }
-func (o *orderWrap) GetPreceding() []*org.DocumentRef   { return nil }
+func (o *orderWrap) GetPreceding() []*org.DocumentRef   { return o.Preceding }
 func (o *orderWrap) GetBillLines() []*bill.Line         { return o.Lines }
-func (o *orderWrap) GetBillDiscounts() []*bill.Discount { return nil }
+func (o *orderWrap) GetBillDiscounts() []*bill.Discount { return o.Discounts }
 func (o *orderWrap) GetBillTotals() *bill.Totals        { return o.Totals }
 func (o *orderWrap) GetCurrency() currency.Code         { return o.Currency }
 func (o *orderWrap) GetAddons() []cbc.Key               { return o.Addons.GetAddons() }

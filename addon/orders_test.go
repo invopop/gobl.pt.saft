@@ -214,6 +214,142 @@ func TestOrderNormalization(t *testing.T) {
 
 }
 
+// deductionOrder returns an order of the given work type with two advance payment
+// invoices as preceding documents and one deduction for each of them.
+func deductionOrder(typ cbc.Code) *bill.Order {
+	ord := validOrder()
+	ord.Type = bill.OrderTypeSale
+	ord.Series = cbc.Code(typ.String() + " SERIES-A")
+	ord.Tax.Ext = ord.Tax.Ext.Set(addon.ExtKeyWorkType, typ)
+	ord.Preceding = []*org.DocumentRef{
+		{Series: "FR SERIES-A", Code: "1", IssueDate: cal.NewDate(2022, 12, 1)},
+		{Series: "FR SERIES-A", Code: "2", IssueDate: cal.NewDate(2022, 12, 2)},
+	}
+	ord.Discounts = []*bill.Discount{
+		deduction(1000, "FR SERIES-A/1"),
+		deduction(2000, "FR SERIES-A/2"),
+	}
+	return ord
+}
+
+func TestOrderDeductionNormalization(t *testing.T) {
+	t.Run("defaults reference to the only preceding document", func(t *testing.T) {
+		ord := deductionOrder(addon.WorkTypeOther)
+		ord.Preceding = ord.Preceding[:1]
+		ord.Discounts = []*bill.Discount{deduction(1000, "")}
+		require.NoError(t, ord.Calculate())
+		assert.Equal(t, "FR SERIES-A/1", ord.Discounts[0].Ext.Get(addon.ExtKeyReference).String())
+	})
+
+	t.Run("keeps an explicit reference", func(t *testing.T) {
+		ord := deductionOrder(addon.WorkTypeOther)
+		ord.Preceding = ord.Preceding[:1]
+		ord.Discounts = []*bill.Discount{deduction(1000, "FR SERIES-A/9")}
+		require.NoError(t, ord.Calculate())
+		assert.Equal(t, "FR SERIES-A/9", ord.Discounts[0].Ext.Get(addon.ExtKeyReference).String())
+	})
+
+	t.Run("no default with several preceding documents", func(t *testing.T) {
+		ord := deductionOrder(addon.WorkTypeOther)
+		ord.Discounts[0].Ext = tax.Extensions{}
+		require.NoError(t, ord.Calculate())
+		assert.False(t, ord.Discounts[0].Ext.Has(addon.ExtKeyReference))
+	})
+
+	t.Run("other discounts untouched", func(t *testing.T) {
+		ord := deductionOrder(addon.WorkTypeOther)
+		ord.Preceding = ord.Preceding[:1]
+		ord.Discounts = []*bill.Discount{{Reason: "Promo", Amount: num.MakeAmount(1000, 2)}}
+		require.NoError(t, ord.Calculate())
+		assert.False(t, ord.Discounts[0].Ext.Has(addon.ExtKeyReference))
+	})
+}
+
+func TestOrderDeductionValidation(t *testing.T) {
+	t.Run("valid deductions in supported work types", func(t *testing.T) {
+		for _, typ := range []cbc.Code{
+			addon.WorkTypeOther,
+		} {
+			ord := deductionOrder(typ)
+			require.NoError(t, ord.Calculate())
+			assert.NoError(t, rules.Validate(ord), typ)
+			assert.Equal(t, "70.00", ord.Totals.Total.String())
+		}
+	})
+
+	t.Run("valid deduction without reference and one preceding", func(t *testing.T) {
+		ord := deductionOrder(addon.WorkTypeOther)
+		ord.Preceding = ord.Preceding[:1]
+		ord.Discounts = []*bill.Discount{deduction(1000, "")}
+		require.NoError(t, ord.Calculate())
+		assert.NoError(t, rules.Validate(ord))
+	})
+
+	t.Run("deductions in unsupported work types", func(t *testing.T) {
+		for _, typ := range []cbc.Code{
+			addon.WorkTypeBudgets,
+			addon.WorkTypePurchaseOrder,
+			addon.WorkTypeWorksheets,
+			addon.WorkTypeTableQueries,
+			addon.WorkTypeDocuments,
+			addon.WorkTypePremium,
+			addon.WorkTypeChargeback,
+			addon.WorkTypeCoInsurers,
+			addon.WorkTypeLeadCoInsurer,
+			addon.WorkTypeReinsurance,
+		} {
+			ord := deductionOrder(typ)
+			require.NoError(t, ord.Calculate())
+			assert.ErrorContains(t, rules.Validate(ord), "[GOBL-PT-SAFT-BILL-ORDER-11] discount deductions are only supported in other work documents (OU)", typ)
+		}
+	})
+
+	t.Run("other discounts in unsupported work types", func(t *testing.T) {
+		ord := deductionOrder(addon.WorkTypeDocuments)
+		ord.Preceding = nil
+		ord.Discounts = []*bill.Discount{{Reason: "Promo", Amount: num.MakeAmount(1000, 2)}}
+		require.NoError(t, ord.Calculate())
+		assert.NoError(t, rules.Validate(ord))
+	})
+
+	t.Run("deduction without preceding documents", func(t *testing.T) {
+		ord := deductionOrder(addon.WorkTypeOther)
+		ord.Preceding = nil
+		ord.Discounts = []*bill.Discount{deduction(1000, "")}
+		require.NoError(t, ord.Calculate())
+		assert.ErrorContains(t, rules.Validate(ord), "[GOBL-PT-SAFT-BILL-ORDER-12] ($.preceding) discount deductions require a preceding document")
+	})
+
+	t.Run("missing reference with several preceding documents", func(t *testing.T) {
+		ord := deductionOrder(addon.WorkTypeOther)
+		ord.Discounts[1].Ext = tax.Extensions{}
+		require.NoError(t, ord.Calculate())
+		assert.ErrorContains(t, rules.Validate(ord), "[GOBL-PT-SAFT-BILL-DISCOUNT-04] ($.discounts[1].ext) discount deductions require 'pt-saft-reference' extension")
+	})
+
+	t.Run("reference not in preceding documents", func(t *testing.T) {
+		ord := deductionOrder(addon.WorkTypeOther)
+		ord.Discounts[1] = deduction(2000, "FR SERIES-A/3")
+		require.NoError(t, ord.Calculate())
+		assert.ErrorContains(t, rules.Validate(ord), "[GOBL-PT-SAFT-BILL-ORDER-13] discount deduction 'pt-saft-reference' must match a preceding document")
+	})
+
+	t.Run("reference to a document that is not an invoice", func(t *testing.T) {
+		ord := deductionOrder(addon.WorkTypeOther)
+		ord.Preceding[1] = &org.DocumentRef{Series: "PF SERIES-A", Code: "1"}
+		ord.Discounts[1] = deduction(2000, "PF SERIES-A/1")
+		require.NoError(t, ord.Calculate())
+		assert.ErrorContains(t, rules.Validate(ord), "[GOBL-PT-SAFT-BILL-DISCOUNT-03] ($.discounts[1].ext) discount deduction preceding document must be an invoice (FT, FS, FR)")
+	})
+
+	t.Run("deduction with zero amount", func(t *testing.T) {
+		ord := deductionOrder(addon.WorkTypeOther)
+		ord.Discounts[0].Amount = num.MakeAmount(0, 2)
+		require.NoError(t, ord.Calculate())
+		assert.ErrorContains(t, rules.Validate(ord), "[GOBL-PT-SAFT-BILL-DISCOUNT-02] ($.discounts[0].amount) discount deduction amount must be greater than 0")
+	})
+}
+
 func validOrder() *bill.Order {
 	return &bill.Order{
 		Regime: tax.WithRegime("PT"),

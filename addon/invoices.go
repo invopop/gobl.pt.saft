@@ -59,7 +59,7 @@ func normalizeInvoice(inv *bill.Invoice) {
 	normalizeInvoiceTax(inv)
 	normalizeInvoiceAdvances(inv)
 	normalizeInvoiceValueDate(inv)
-	normalizeInvoiceDiscounts(inv)
+	normalizeDeductions(inv.Discounts, inv.Preceding)
 }
 
 func normalizeInvoiceTax(inv *bill.Invoice) {
@@ -180,11 +180,18 @@ func billInvoiceRules() *rules.Set {
 		),
 		// Deductions
 		rules.When(is.Func("has deductions", invoiceHasDeductions),
-			rules.Assert("18", "discount deductions are only supported in invoices (FT, FS, FR)",
+			rules.Assert("18", "discount deductions are only supported in invoices (FT, FS, FR) and pro-forma invoices (PF)",
 				is.Func("deductible doc type", invoiceIsDeductible),
 			),
 			rules.Field("preceding",
 				rules.Assert("20", "discount deductions require a preceding document", is.Present),
+			),
+			rules.Field("totals",
+				rules.Field("taxes",
+					rules.Assert("22", "discount deductions must not exceed the lines taxed at the same rate",
+						is.Func("deductions within rates", deductionsWithinRates),
+					),
+				),
 			),
 		),
 		rules.Assert("21", fmt.Sprintf("discount deduction '%s' must match a preceding document", ExtKeyReference),

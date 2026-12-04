@@ -7,6 +7,7 @@ import (
 	saft "github.com/invopop/gobl.pt.saft"
 	"github.com/invopop/gobl.pt.saft/addon"
 	"github.com/invopop/gobl.pt.saft/config"
+	"github.com/invopop/gobl.pt.saft/test"
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/cal"
 	"github.com/invopop/gobl/cbc"
@@ -574,6 +575,150 @@ func TestBuildWorkDocumentFromOrder(t *testing.T) {
 
 		assert.Equal(t, "12345.00", wd.DocumentTotals.GrossTotal)
 	})
+}
+
+// deductionTestOrder returns an order with one line that deducts two advance payment
+// invoices and also has a transport document as preceding.
+func deductionTestOrder() *bill.Order {
+	inv := deductionTestInvoice()
+	return &bill.Order{
+		Tax: &bill.Tax{
+			Ext: tax.ExtensionsOf(cbc.CodeMap{
+				addon.ExtKeySource:   addon.SourceBillingProduced,
+				addon.ExtKeyWorkType: addon.WorkTypeOther,
+			}),
+		},
+		ValueDate: inv.ValueDate,
+		Preceding: inv.Preceding,
+		Lines:     inv.Lines,
+		Discounts: inv.Discounts,
+	}
+}
+
+func TestBuildWorkDocumentDeductions(t *testing.T) {
+	config.Now = func() time.Time {
+		return time.Date(2024, 8, 3, 0, 0, 0, 0, pt.New().TimeLocation())
+	}
+
+	t.Run("order deduction lines", func(t *testing.T) {
+		ord := deductionTestOrder()
+		prods := saft.BuildProducts(ord.Lines, ord.Discounts)
+
+		wd, err := saft.BuildWorkDocumentFromOrder(ord, &saft.BuildParams{Products: prods})
+		require.NoError(t, err)
+		require.Len(t, wd.Lines, 3)
+
+		item := wd.Lines[0]
+		assert.Equal(t, "300.00", item.CreditAmount)
+		assert.Empty(t, item.DebitAmount)
+		require.Len(t, item.OrderReferences, 1)
+		assert.Equal(t, "GT SERIES-A/1", item.OrderReferences[0].OriginatingON)
+
+		for n, exp := range []struct{ ref, date, desc, amount string }{
+			{"FT SERIES-A/1", "2024-08-01", "Deposit for 1 hotel room", "50.00"},
+			{"FT SERIES-A/2", "2024-08-02", "Deposit for 2 hotel rooms", "100.00"},
+		} {
+			line := wd.Lines[n+1]
+			assert.Equal(t, n+2, line.LineNumber)
+			require.Len(t, line.OrderReferences, 1)
+			assert.Equal(t, exp.ref, line.OrderReferences[0].OriginatingON)
+			assert.Equal(t, exp.date, line.OrderReferences[0].OrderDate)
+			assert.Equal(t, prods[n+1].ProductCode, line.ProductCode)
+			assert.Equal(t, exp.desc, line.ProductDesc)
+			assert.Equal(t, exp.desc, line.Description)
+			assert.Equal(t, "1", line.Quantity)
+			assert.Equal(t, "one", line.UnitOfMeasure)
+			assert.Equal(t, exp.amount, line.UnitPrice)
+			assert.Equal(t, "2024-08-03", line.TaxPointDate)
+			assert.Equal(t, exp.amount, line.DebitAmount)
+			assert.Empty(t, line.CreditAmount)
+			assert.Empty(t, line.References)
+			if assert.NotNil(t, line.Tax) {
+				assert.Equal(t, "IVA", line.Tax.TaxType)
+				assert.Equal(t, "PT", line.Tax.TaxCountryRegion)
+				assert.Equal(t, "NOR", line.Tax.TaxCode)
+				assert.Equal(t, "23.0", line.Tax.TaxPercentage)
+			}
+		}
+	})
+
+	t.Run("exempt order deduction", func(t *testing.T) {
+		ord := deductionTestOrder()
+		ord.Discounts[0].Taxes = tax.Set{{
+			Category: tax.CategoryVAT,
+			Ext: tax.ExtensionsOf(cbc.CodeMap{
+				addon.ExtKeyTaxRate:   addon.TaxRateExempt,
+				addon.ExtKeyExemption: "M16",
+			}),
+		}}
+		prods := saft.BuildProducts(ord.Lines, ord.Discounts)
+
+		wd, err := saft.BuildWorkDocumentFromOrder(ord, &saft.BuildParams{Products: prods})
+		require.NoError(t, err)
+		assert.Equal(t, "M16", wd.Lines[1].TaxExemptionCode)
+		assert.NotEmpty(t, wd.Lines[1].TaxExemptionReason)
+	})
+
+	t.Run("products missing for order deductions", func(t *testing.T) {
+		ord := deductionTestOrder()
+
+		wd, err := saft.BuildWorkDocumentFromOrder(ord, &saft.BuildParams{Products: saft.BuildProducts(ord.Lines, nil)})
+		require.NoError(t, err)
+		assert.Nil(t, wd.Lines)
+	})
+
+	t.Run("other order discounts", func(t *testing.T) {
+		ord := deductionTestOrder()
+		ord.Discounts = append(ord.Discounts, &bill.Discount{Reason: "Promo", Amount: num.MakeAmount(1000, 2)})
+
+		_, err := saft.BuildWorkDocumentFromOrder(ord, nil)
+		assert.ErrorContains(t, err, "discounts: not supported, use line discounts instead")
+	})
+
+	for _, name := range []string{"order-deduction.json", "invoice-proforma-deduction.json"} {
+		t.Run("convert "+name, func(t *testing.T) {
+			env, err := test.LoadEnvelope(name)
+			require.NoError(t, err)
+
+			_, err = saft.Seal(env, nil, cal.Date{}, "AAJFJHNC82", &config.Config{
+				CertificateNumber: 123,
+				SigningKeyPath:    test.Path("test", "certs", "signing_key.pem"),
+			})
+			require.NoError(t, err)
+
+			res, err := saft.Convert(env, "SOURCE_ID", &config.Config{SigningKeyVersion: "3"})
+			require.NoError(t, err)
+
+			require.Len(t, res.Products, 2)
+			assert.Equal(t, "Deposit for 1 hotel room", res.Products[1].ProductDesc)
+			assert.Equal(t, "O", res.Products[1].ProductType)
+
+			wd := res.Document.(*saft.WorkDocument)
+			require.Len(t, wd.Lines, 2)
+			assert.Equal(t, "200.00", wd.Lines[0].CreditAmount)
+			assert.Empty(t, wd.Lines[0].OrderReferences)
+			assert.Equal(t, 2, wd.Lines[1].LineNumber)
+			assert.Equal(t, "50.00", wd.Lines[1].DebitAmount)
+			assert.Empty(t, wd.Lines[1].CreditAmount)
+			assert.Equal(t, res.Products[1].ProductCode, wd.Lines[1].ProductCode)
+			require.Len(t, wd.Lines[1].OrderReferences, 1)
+			assert.Equal(t, "FT SERIES-A/1", wd.Lines[1].OrderReferences[0].OriginatingON)
+			assert.Equal(t, "2024-08-01", wd.Lines[1].OrderReferences[0].OrderDate)
+			assert.Equal(t, "150.00", wd.DocumentTotals.NetTotal)
+			assert.Equal(t, "34.50", wd.DocumentTotals.TaxPayable)
+			assert.Equal(t, "184.50", wd.DocumentTotals.GrossTotal)
+
+			af, err := saft.BuildAuditFile(&saft.AuditFileParams{
+				Period:          cal.Period{Start: cal.NewDate(2024, 8, 3), End: cal.NewDate(2024, 8, 3)},
+				SourceDocuments: []saft.SourceDocument{wd},
+			})
+			require.NoError(t, err)
+			wds := af.SourceDocuments.WorkingDocuments
+			assert.Equal(t, 1, wds.NumberOfEntries)
+			assert.Equal(t, "50.00", wds.TotalDebit)
+			assert.Equal(t, "200.00", wds.TotalCredit)
+		})
+	}
 }
 
 func TestWorkDocumentSetStatus(t *testing.T) {

@@ -558,7 +558,7 @@ func buildLines(ginv *bill.Invoice, prods []*Product) []*Line {
 		return nil
 	}
 
-	ds := deductions(ginv)
+	ds := deductions(ginv.Discounts)
 	if len(ginv.Lines)+len(ds) != len(prods) {
 		return nil
 	}
@@ -569,7 +569,7 @@ func buildLines(ginv *bill.Invoice, prods []*Product) []*Line {
 	}
 	for i, d := range ds {
 		n := len(ginv.Lines) + i
-		lines = append(lines, buildDeductionLine(ginv, d, n+1, prods[n]))
+		lines = append(lines, buildDeductionLine(d, ginv.Preceding, taxPointDate(ginv), n+1, prods[n]))
 	}
 
 	return lines
@@ -600,20 +600,22 @@ func buildLine(ginv *bill.Invoice, gline *bill.Line, prod *Product) *Line {
 	}
 }
 
-func buildDeductionLine(ginv *bill.Invoice, d *bill.Discount, n int, prod *Product) *Line {
+// buildDeductionLine builds the line of an advance payment deduction, which references
+// the deducted invoice among the document's preceding ones.
+func buildDeductionLine(d *bill.Discount, gprec []*org.DocumentRef, tpd string, n int, prod *Product) *Line {
 	if d == nil || prod == nil {
 		return nil
 	}
 
 	return &Line{
 		LineNumber:         n,
-		OrderReferences:    buildDeductionOrderReferences(ginv, d),
+		OrderReferences:    buildDeductionOrderReferences(gprec, d),
 		ProductCode:        fit(prod.ProductCode, 60),
 		ProductDesc:        fit(prod.ProductDesc, 200),
 		Quantity:           "1",
 		UnitOfMeasure:      org.UnitOne.String(),
 		UnitPrice:          d.Amount.String(),
-		TaxPointDate:       taxPointDate(ginv),
+		TaxPointDate:       tpd,
 		Description:        fit(prod.ProductDesc, 200),
 		DebitAmount:        d.Amount.String(),
 		Tax:                buildVATTax(d.Taxes.Get(tax.CategoryVAT)),
@@ -622,14 +624,14 @@ func buildDeductionLine(ginv *bill.Invoice, d *bill.Discount, n int, prod *Produ
 	}
 }
 
-func buildDeductionOrderReferences(ginv *bill.Invoice, d *bill.Discount) []*OrderReference {
+func buildDeductionOrderReferences(gprec []*org.DocumentRef, d *bill.Discount) []*OrderReference {
 	docNo := d.Ext.Get(addon.ExtKeyReference).String()
 	if docNo == "" {
 		return nil
 	}
 
 	or := &OrderReference{OriginatingON: docNo}
-	for _, ref := range ginv.Preceding {
+	for _, ref := range gprec {
 		if ref != nil && DocNumber(ref.Series, ref.Code) == docNo {
 			or.OrderDate = date(ref.IssueDate)
 			break
@@ -638,13 +640,9 @@ func buildDeductionOrderReferences(ginv *bill.Invoice, d *bill.Discount) []*Orde
 	return []*OrderReference{or}
 }
 
-func deductions(ginv *bill.Invoice) []*bill.Discount {
-	if ginv == nil {
-		return nil
-	}
-
+func deductions(discounts []*bill.Discount) []*bill.Discount {
 	var ds []*bill.Discount
-	for _, d := range ginv.Discounts {
+	for _, d := range discounts {
 		if d != nil && d.Key == addon.DiscountKeyDeduction {
 			ds = append(ds, d)
 		}
@@ -654,7 +652,7 @@ func deductions(ginv *bill.Invoice) []*bill.Discount {
 
 // isDeducted reports whether a preceding document number is deducted as an advance payment.
 func isDeducted(ginv *bill.Invoice, docNo string) bool {
-	for _, d := range deductions(ginv) {
+	for _, d := range deductions(ginv.Discounts) {
 		if d.Ext.Get(addon.ExtKeyReference).String() == docNo {
 			return true
 		}

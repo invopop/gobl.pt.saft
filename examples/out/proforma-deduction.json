@@ -1,0 +1,134 @@
+{
+	"$schema": "https://gobl.org/draft-0/envelope",
+	"head": {
+		"uuid": "8a51fd30-2a27-11ee-be56-0242ac120002",
+		"dig": {
+			"alg": "sha256",
+			"val": "e31463395e77a71403a33ddff546c01752fe713153ea7a8bca42cac5ac5764cc"
+		}
+	},
+	"doc": {
+		"$schema": "https://gobl.org/draft-0/bill/invoice",
+		"$regime": "PT",
+		"$addons": [
+			"pt-saft-v1"
+		],
+		"uuid": "019570af-1b66-7dd6-afd1-4f4c8baad3e5",
+		"type": "proforma",
+		"series": "PF SERIES-A",
+		"code": "124",
+		"issue_date": "2023-01-30",
+		"value_date": "2023-01-30",
+		"currency": "EUR",
+		"preceding": [
+			{
+				"issue_date": "2023-01-10",
+				"series": "FR SERIES-A",
+				"code": "1"
+			}
+		],
+		"tax": {
+			"ext": {
+				"pt-saft-source": "P",
+				"pt-saft-work-type": "PF"
+			}
+		},
+		"supplier": {
+			"name": "Hotelzinho",
+			"tax_id": {
+				"country": "PT",
+				"code": "545259045"
+			},
+			"addresses": [
+				{
+					"street": "Rua do Hotelzinho",
+					"locality": "Lisboa",
+					"code": "1000-000"
+				}
+			]
+		},
+		"customer": {
+			"name": "Maria Santos Silva"
+		},
+		"lines": [
+			{
+				"i": 1,
+				"quantity": "2",
+				"item": {
+					"name": "Noite em quarto duplo",
+					"price": "100.00",
+					"unit": "one",
+					"ext": {
+						"pt-saft-product-type": "S"
+					}
+				},
+				"sum": "200.00",
+				"taxes": [
+					{
+						"cat": "VAT",
+						"key": "standard",
+						"rate": "general",
+						"percent": "23.0%",
+						"ext": {
+							"pt-region": "PT",
+							"pt-saft-tax-rate": "NOR"
+						}
+					}
+				],
+				"total": "200.00"
+			}
+		],
+		"discounts": [
+			{
+				"i": 1,
+				"key": "deduction",
+				"reason": "Deposit for 1 hotel room",
+				"amount": "50.00",
+				"taxes": [
+					{
+						"cat": "VAT",
+						"key": "standard",
+						"rate": "general",
+						"percent": "23.0%",
+						"ext": {
+							"pt-region": "PT",
+							"pt-saft-tax-rate": "NOR"
+						}
+					}
+				],
+				"ext": {
+					"pt-saft-reference": "FR SERIES-A/1"
+				}
+			}
+		],
+		"totals": {
+			"sum": "200.00",
+			"discount": "50.00",
+			"total": "150.00",
+			"taxes": {
+				"categories": [
+					{
+						"code": "VAT",
+						"rates": [
+							{
+								"key": "standard",
+								"ext": {
+									"pt-region": "PT",
+									"pt-saft-tax-rate": "NOR"
+								},
+								"base": "150.00",
+								"percent": "23.0%",
+								"amount": "34.50"
+							}
+						],
+						"amount": "34.50"
+					}
+				],
+				"sum": "34.50"
+			},
+			"tax": "34.50",
+			"total_with_tax": "184.50",
+			"payable": "184.50"
+		}
+	}
+}
