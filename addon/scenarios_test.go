@@ -74,6 +74,59 @@ func TestInvoice(t *testing.T) {
 		assert.NoError(t, rules.Validate(inv))
 	})
 
+	t.Run("prepaid with explicit FS", func(t *testing.T) {
+		inv := validInvoice()
+		inv.Tax.Ext = inv.Tax.Ext.Set(addon.ExtKeyInvoiceType, addon.InvoiceTypeSimplified)
+		inv.Payment = fullyPrepaid()
+		inv.Series = "FS SERIES-A"
+		require.NoError(t, inv.Calculate())
+		assert.True(t, inv.Totals.Paid())
+		assert.Equal(t, "FS", inv.Tax.Ext.Get(addon.ExtKeyInvoiceType).String())
+		assert.NoError(t, rules.Validate(inv))
+	})
+
+	t.Run("prepaid with simplified tag", func(t *testing.T) {
+		inv := validInvoice()
+		inv.SetTags(tax.TagSimplified)
+		inv.Payment = fullyPrepaid()
+		inv.Series = "FS SERIES-A"
+		require.NoError(t, inv.Calculate())
+		assert.True(t, inv.Totals.Paid())
+		assert.Equal(t, "FS", inv.Tax.Ext.Get(addon.ExtKeyInvoiceType).String())
+		assert.NoError(t, rules.Validate(inv))
+	})
+
+	t.Run("prepaid with simplified and invoice-receipt tags", func(t *testing.T) {
+		inv := validInvoice()
+		inv.SetTags(tax.TagSimplified, pt.TagInvoiceReceipt)
+		inv.Payment = fullyPrepaid()
+		inv.Series = "FS SERIES-A"
+		require.NoError(t, inv.Calculate())
+		assert.Equal(t, "FS", inv.Tax.Ext.Get(addon.ExtKeyInvoiceType).String())
+	})
+
+	t.Run("explicit FS without tag", func(t *testing.T) {
+		inv := validInvoice()
+		inv.Tax.Ext = inv.Tax.Ext.Set(addon.ExtKeyInvoiceType, addon.InvoiceTypeSimplified)
+		inv.Series = "FS SERIES-A"
+		require.NoError(t, inv.Calculate())
+		assert.False(t, inv.Totals.Paid())
+		assert.Equal(t, "FS", inv.Tax.Ext.Get(addon.ExtKeyInvoiceType).String())
+		assert.NoError(t, rules.Validate(inv))
+	})
+
+	t.Run("prepaid FR survives recalculation", func(t *testing.T) {
+		inv := validInvoice()
+		inv.Tax.Ext = inv.Tax.Ext.Delete(addon.ExtKeyInvoiceType)
+		inv.Payment = fullyPrepaid()
+		inv.Series = "FR SERIES-A"
+		require.NoError(t, inv.Calculate())
+		require.Equal(t, "FR", inv.Tax.Ext.Get(addon.ExtKeyInvoiceType).String())
+		require.NoError(t, inv.Calculate())
+		assert.Equal(t, "FR", inv.Tax.Ext.Get(addon.ExtKeyInvoiceType).String())
+		assert.NoError(t, rules.Validate(inv))
+	})
+
 	t.Run("reduced", func(t *testing.T) {
 		inv := validInvoice()
 		inv.Lines[0].Taxes[0].Rate = tax.RateReduced
@@ -162,4 +215,15 @@ func TestInvoice(t *testing.T) {
 		assert.Equal(t, "export", tc.Key.String())
 		assert.Equal(t, "M05", tc.Ext.Get(addon.ExtKeyExemption).String())
 	})
+}
+
+func fullyPrepaid() *bill.PaymentDetails {
+	return &bill.PaymentDetails{
+		Advances: []*pay.Record{
+			{
+				Percent:     num.NewPercentage(1, 0),
+				Description: "prepaid",
+			},
+		},
+	}
 }

@@ -105,9 +105,11 @@ var extensions = []*cbc.Definition{
 				| ~ND~ | Debit Note          | ~debit-note~  |                 |
 				| ~NC~ | Credit Note         | ~credit-note~ |                 |
 
-				Standard invoices fully paid in advance are also set to ~FR~, unless ~FT~ is set
-				explicitly in the extension (e.g. to issue an FT followed by an RC receipt) and the
-				~invoice-receipt~ tag is not used. The tag always sets ~FR~.
+				Standard invoices fully paid in advance are also set to ~FR~, but only when no
+				invoice type is set explicitly in the extension. An explicit ~FT~ is kept (e.g. to
+				issue an FT followed by an RC receipt), and the ~invoice-receipt~ tag always sets
+				~FR~. Simplified invoices (~FS~), whether set through the tag or the extension, are
+				never converted into another type.
 
 				Example:
 
