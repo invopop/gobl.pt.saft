@@ -305,15 +305,22 @@ func buildCurrencyFromOrder(gord *bill.Order) *Currency {
 }
 
 func buildLinesFromOrder(gord *bill.Order, prods []*Product) []*Line {
-	if gord == nil || len(gord.Lines) != len(prods) {
+	if gord == nil {
 		return nil
 	}
 
-	lines := make([]*Line, len(gord.Lines))
+	ds := deductions(gord.Discounts)
+	if len(gord.Lines)+len(ds) != len(prods) {
+		return nil
+	}
 
+	lines := make([]*Line, 0, len(prods))
 	for i, gl := range gord.Lines {
-		prod := prods[i]
-		lines[i] = buildLineFromOrder(gord, gl, prod)
+		lines = append(lines, buildLineFromOrder(gord, gl, prods[i]))
+	}
+	for i, d := range ds {
+		n := len(gord.Lines) + i
+		lines = append(lines, buildDeductionLine(d, gord.Preceding, orderTaxPointDate(gord), n+1, prods[n]))
 	}
 
 	return lines
@@ -411,7 +418,7 @@ func validateOrder(gord *bill.Order) error {
 			validation.Skip,
 		),
 		validation.Field(&gord.Discounts,
-			validation.Empty.Error("not supported, use line discounts instead"),
+			validation.By(validateDiscounts),
 			validation.Skip,
 		),
 		validation.Field(&gord.Charges,

@@ -6,10 +6,12 @@ import (
 
 	saft "github.com/invopop/gobl.pt.saft"
 	"github.com/invopop/gobl.pt.saft/config"
+	"github.com/invopop/gobl.pt.saft/goblwrap"
 	"github.com/invopop/gobl.pt.saft/realtime"
 	"github.com/invopop/gobl.pt.saft/test"
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/cal"
+	"github.com/invopop/gobl/org"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -71,6 +73,46 @@ func TestBuildRegisterWork(t *testing.T) {
 			}
 		}
 	})
+
+	for _, name := range []string{"order-deduction.json", "invoice-proforma-deduction.json"} {
+		t.Run("Advance payment deductions in "+name, func(t *testing.T) {
+			env, err := test.LoadEnvelope(name)
+			require.NoError(t, err)
+
+			cfg := &config.Config{
+				CertificateNumber: 123,
+				SigningKeyPath:    test.Path("test", "certs", "signing_key.pem"),
+			}
+			_, err = saft.Seal(env, nil, cal.Date{}, "AAJFJHNC82", cfg)
+			require.NoError(t, err)
+
+			err = test.SignEnvelope(env)
+			require.NoError(t, err)
+
+			gdoc := goblwrap.Extract(env).(interface{ GetSupplier() *org.Party })
+			per := cal.Period{Start: cal.NewDate(2024, 8, 3), End: cal.NewDate(2024, 8, 3)}
+			af, err := test.GenerateAuditFile(gdoc.GetSupplier(), per, cfg, "", env)
+			require.NoError(t, err)
+
+			res, err := realtime.BuildRegisterWork(af)
+			require.NoError(t, err)
+
+			ls := res.WorkData.LineSummaries
+			require.Len(t, ls, 2)
+			assert.Equal(t, "C", ls[0].DebitCreditIndicator)
+			assert.Equal(t, "200.00", ls[0].Amount)
+			assert.Empty(t, ls[0].OrderReferences)
+			assert.Equal(t, "D", ls[1].DebitCreditIndicator)
+			assert.Equal(t, "50.00", ls[1].Amount)
+			require.Len(t, ls[1].OrderReferences, 1)
+			assert.Equal(t, "FT SERIES-A/1", ls[1].OrderReferences[0].OriginatingON)
+			assert.Empty(t, ls[1].References)
+
+			assert.Equal(t, "150.00", res.WorkData.DocumentTotals.NetTotal)
+			assert.Equal(t, "34.50", res.WorkData.DocumentTotals.TaxPayable)
+			assert.Equal(t, "184.50", res.WorkData.DocumentTotals.GrossTotal)
+		})
+	}
 
 	t.Run("AuditFile is nil", func(t *testing.T) {
 		_, err := realtime.BuildRegisterWork(nil)

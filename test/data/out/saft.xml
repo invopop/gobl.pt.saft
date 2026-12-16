@@ -1445,9 +1445,70 @@
       </StockMovement>
     </MovementOfGoods>
     <WorkingDocuments>
-      <NumberOfEntries>3</NumberOfEntries>
-      <TotalDebit>0</TotalDebit>
-      <TotalCredit>235.00</TotalCredit>
+      <NumberOfEntries>5</NumberOfEntries>
+      <TotalDebit>100.00</TotalDebit>
+      <TotalCredit>635.00</TotalCredit>
+      <WorkDocument>
+        <DocumentNumber>PF SERIES-D/1</DocumentNumber>
+        <ATCUD>AAJFJHNC82-1</ATCUD>
+        <DocumentStatus>
+          <WorkStatus>N</WorkStatus>
+          <WorkStatusDate>2024-08-03T00:00:00</WorkStatusDate>
+          <SourceID>SOURCE_ID</SourceID>
+          <SourceBilling>P</SourceBilling>
+        </DocumentStatus>
+        <Hash>dLFKg/iTJ88CmObraCWODKcslDaGxnFgj9p20/zh653N9BSiJCqp85IYdc9sV9qyJZCFR/nD75phBEYbeSKRJQw6FaCnYCOgjmrC4XVVfalNsEJpFR7ox7Ak3CI4fLcxmIDlrQsOaoehGBUtUqhslOVCfJqJ9rHpKkdfKFy/UIw=</Hash>
+        <HashControl>3</HashControl>
+        <Period>8</Period>
+        <WorkDate>2024-08-03</WorkDate>
+        <WorkType>PF</WorkType>
+        <SourceID>SOURCE_ID</SourceID>
+        <SystemEntryDate>2024-08-03T00:00:00</SystemEntryDate>
+        <CustomerID>514329874</CustomerID>
+        <Line>
+          <LineNumber>1</LineNumber>
+          <ProductCode>5576ed1a49416035d81b77a49995cc</ProductCode>
+          <ProductDescription>Hotel room night</ProductDescription>
+          <Quantity>2</Quantity>
+          <UnitOfMeasure>one</UnitOfMeasure>
+          <UnitPrice>100.00</UnitPrice>
+          <TaxPointDate>2024-08-03</TaxPointDate>
+          <Description>Hotel room night</Description>
+          <CreditAmount>200.00</CreditAmount>
+          <Tax>
+            <TaxType>IVA</TaxType>
+            <TaxCountryRegion>PT</TaxCountryRegion>
+            <TaxCode>NOR</TaxCode>
+            <TaxPercentage>23.0</TaxPercentage>
+          </Tax>
+        </Line>
+        <Line>
+          <LineNumber>2</LineNumber>
+          <OrderReferences>
+            <OriginatingON>FT SERIES-A/1</OriginatingON>
+            <OrderDate>2024-08-01</OrderDate>
+          </OrderReferences>
+          <ProductCode>f5736505dc0a7273e807f709de65c2</ProductCode>
+          <ProductDescription>Deposit for 1 hotel room</ProductDescription>
+          <Quantity>1</Quantity>
+          <UnitOfMeasure>one</UnitOfMeasure>
+          <UnitPrice>50.00</UnitPrice>
+          <TaxPointDate>2024-08-03</TaxPointDate>
+          <Description>Deposit for 1 hotel room</Description>
+          <DebitAmount>50.00</DebitAmount>
+          <Tax>
+            <TaxType>IVA</TaxType>
+            <TaxCountryRegion>PT</TaxCountryRegion>
+            <TaxCode>NOR</TaxCode>
+            <TaxPercentage>23.0</TaxPercentage>
+          </Tax>
+        </Line>
+        <DocumentTotals>
+          <TaxPayable>34.50</TaxPayable>
+          <NetTotal>150.00</NetTotal>
+          <GrossTotal>184.50</GrossTotal>
+        </DocumentTotals>
+      </WorkDocument>
       <WorkDocument>
         <DocumentNumber>PF SERIES-A/1</DocumentNumber>
         <ATCUD>AAJFJHNC82-1</ATCUD>
@@ -1490,6 +1551,67 @@
           <TaxPayable>9.78</TaxPayable>
           <NetTotal>42.50</NetTotal>
           <GrossTotal>52.28</GrossTotal>
+        </DocumentTotals>
+      </WorkDocument>
+      <WorkDocument>
+        <DocumentNumber>OU SERIES-D/1</DocumentNumber>
+        <ATCUD>AAJFJHNC82-1</ATCUD>
+        <DocumentStatus>
+          <WorkStatus>N</WorkStatus>
+          <WorkStatusDate>2024-08-03T00:00:00</WorkStatusDate>
+          <SourceID>SOURCE_ID</SourceID>
+          <SourceBilling>P</SourceBilling>
+        </DocumentStatus>
+        <Hash>Z6fIUduqvnGBYPk/ps7yl7QH973jU/JDsZkpo5Wmo5SaoADg61/UX7nIDezCfMITXw0qKbM4+fFbJ+cmEXDJbJkz7HloFUfUa5wwpnAQXR4UqgY5q11PZ+DlqCUfpwZ+Cf9xEekDGYUTjuyHgyB/1ICxcSLAkdssrYKtJhMCnMM=</Hash>
+        <HashControl>3</HashControl>
+        <Period>8</Period>
+        <WorkDate>2024-08-03</WorkDate>
+        <WorkType>OU</WorkType>
+        <SourceID>SOURCE_ID</SourceID>
+        <SystemEntryDate>2024-08-03T00:00:00</SystemEntryDate>
+        <CustomerID>514329874</CustomerID>
+        <Line>
+          <LineNumber>1</LineNumber>
+          <ProductCode>5576ed1a49416035d81b77a49995cc</ProductCode>
+          <ProductDescription>Hotel room night</ProductDescription>
+          <Quantity>2</Quantity>
+          <UnitOfMeasure>one</UnitOfMeasure>
+          <UnitPrice>100.00</UnitPrice>
+          <TaxPointDate>2024-08-03</TaxPointDate>
+          <Description>Hotel room night</Description>
+          <CreditAmount>200.00</CreditAmount>
+          <Tax>
+            <TaxType>IVA</TaxType>
+            <TaxCountryRegion>PT</TaxCountryRegion>
+            <TaxCode>NOR</TaxCode>
+            <TaxPercentage>23.0</TaxPercentage>
+          </Tax>
+        </Line>
+        <Line>
+          <LineNumber>2</LineNumber>
+          <OrderReferences>
+            <OriginatingON>FT SERIES-A/1</OriginatingON>
+            <OrderDate>2024-08-01</OrderDate>
+          </OrderReferences>
+          <ProductCode>f5736505dc0a7273e807f709de65c2</ProductCode>
+          <ProductDescription>Deposit for 1 hotel room</ProductDescription>
+          <Quantity>1</Quantity>
+          <UnitOfMeasure>one</UnitOfMeasure>
+          <UnitPrice>50.00</UnitPrice>
+          <TaxPointDate>2024-08-03</TaxPointDate>
+          <Description>Deposit for 1 hotel room</Description>
+          <DebitAmount>50.00</DebitAmount>
+          <Tax>
+            <TaxType>IVA</TaxType>
+            <TaxCountryRegion>PT</TaxCountryRegion>
+            <TaxCode>NOR</TaxCode>
+            <TaxPercentage>23.0</TaxPercentage>
+          </Tax>
+        </Line>
+        <DocumentTotals>
+          <TaxPayable>34.50</TaxPayable>
+          <NetTotal>150.00</NetTotal>
+          <GrossTotal>184.50</GrossTotal>
         </DocumentTotals>
       </WorkDocument>
       <WorkDocument>

@@ -182,7 +182,9 @@ if err != nil {
 Summary of unsupported features:
 
 - SAF-T for accounting
-- Invoice-level charges and discounts, except advance payment deductions (`deduction` key)
+- Document-level charges and discounts, except advance payment deductions (`deduction` key)
+  in invoices (FT, FS, FR) and work documents (PF, OU). Deductions
+  must not exceed the lines taxed at the same VAT rate
 - Discounts at the time of payment (Settlements)
 - Tax types:
   - IS – Imposto de Selo (Stamp duty)

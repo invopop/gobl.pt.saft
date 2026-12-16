@@ -1363,12 +1363,16 @@ var extensions = []*cbc.Definition{
 		Desc: i18n.String{
 			i18n.EN: here.Doc(`
 				GOBL provides the ~pt-saft-reference~ extension to link an element of a document to one of
-				the invoice's preceding documents, using the SAF-T document number (e.g. "FT SERIES-A/1").
+				the document's preceding documents, using the SAF-T document number (e.g. "FT SERIES-A/1").
 
 				It is used on advance payment deductions (document discounts with the ~deduction~ key) to
-				identify the advance payment invoice being deducted. The value must match one of the
-				invoice's ~preceding~ entries. It is required when the invoice has more than one preceding
-				document, and defaults to the only preceding document otherwise.
+				identify the advance payment invoice (~FT~, ~FS~ or ~FR~) being deducted. The value must
+				match one of the document's ~preceding~ entries. It is required when the document has more
+				than one preceding document, and defaults to the only preceding document otherwise.
+
+				Deductions are supported in invoices (~FT~, ~FS~, ~FR~) and in the ~PF~ (pro-forma invoice)
+				and ~OU~ (order) work documents. Deductions must not exceed the
+				lines taxed at the same VAT rate, so that no tax rate ends up with a negative total.
 
 				Example:
 

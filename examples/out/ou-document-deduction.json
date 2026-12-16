@@ -1,0 +1,160 @@
+{
+	"$schema": "https://gobl.org/draft-0/envelope",
+	"head": {
+		"uuid": "8a51fd30-2a27-11ee-be56-0242ac120002",
+		"dig": {
+			"alg": "sha256",
+			"val": "cade68ad7579c7fa7b1352603c9889bf96c1fc5ef5772d18d5ee8d39710908ef"
+		}
+	},
+	"doc": {
+		"$schema": "https://gobl.org/draft-0/bill/order",
+		"$regime": "PT",
+		"$addons": [
+			"pt-saft-v1"
+		],
+		"uuid": "0199a0d2-8c21-7b4e-9a3f-1f2d4c6e8a11",
+		"type": "sale",
+		"series": "OU SERIES-A",
+		"code": "124",
+		"issue_date": "2023-01-30",
+		"value_date": "2023-01-30",
+		"currency": "EUR",
+		"preceding": [
+			{
+				"issue_date": "2023-01-10",
+				"series": "FR SERIES-A",
+				"code": "1"
+			}
+		],
+		"tax": {
+			"ext": {
+				"pt-saft-source": "P",
+				"pt-saft-work-type": "OU"
+			}
+		},
+		"supplier": {
+			"name": "Hotelzinho",
+			"tax_id": {
+				"country": "PT",
+				"code": "545259045"
+			},
+			"addresses": [
+				{
+					"street": "Rua do Hotelzinho",
+					"locality": "Lisboa",
+					"code": "1000-000"
+				}
+			]
+		},
+		"customer": {
+			"name": "Maria Santos Silva"
+		},
+		"lines": [
+			{
+				"i": 1,
+				"quantity": "2",
+				"item": {
+					"name": "Noite em quarto duplo",
+					"price": "100.00",
+					"unit": "one",
+					"ext": {
+						"pt-saft-product-type": "S"
+					}
+				},
+				"sum": "200.00",
+				"taxes": [
+					{
+						"cat": "VAT",
+						"key": "standard",
+						"rate": "general",
+						"percent": "23.0%",
+						"ext": {
+							"pt-region": "PT",
+							"pt-saft-tax-rate": "NOR"
+						}
+					}
+				],
+				"total": "200.00"
+			},
+			{
+				"i": 2,
+				"quantity": "1",
+				"item": {
+					"name": "Jantar no restaurante",
+					"price": "45.00",
+					"unit": "one",
+					"ext": {
+						"pt-saft-product-type": "S"
+					}
+				},
+				"sum": "45.00",
+				"taxes": [
+					{
+						"cat": "VAT",
+						"key": "standard",
+						"rate": "general",
+						"percent": "23.0%",
+						"ext": {
+							"pt-region": "PT",
+							"pt-saft-tax-rate": "NOR"
+						}
+					}
+				],
+				"total": "45.00"
+			}
+		],
+		"discounts": [
+			{
+				"i": 1,
+				"key": "deduction",
+				"reason": "Deposit for 1 hotel room",
+				"amount": "50.00",
+				"taxes": [
+					{
+						"cat": "VAT",
+						"key": "standard",
+						"rate": "general",
+						"percent": "23.0%",
+						"ext": {
+							"pt-region": "PT",
+							"pt-saft-tax-rate": "NOR"
+						}
+					}
+				],
+				"ext": {
+					"pt-saft-reference": "FR SERIES-A/1"
+				}
+			}
+		],
+		"totals": {
+			"sum": "245.00",
+			"discount": "50.00",
+			"total": "195.00",
+			"taxes": {
+				"categories": [
+					{
+						"code": "VAT",
+						"rates": [
+							{
+								"key": "standard",
+								"ext": {
+									"pt-region": "PT",
+									"pt-saft-tax-rate": "NOR"
+								},
+								"base": "195.00",
+								"percent": "23.0%",
+								"amount": "44.85"
+							}
+						],
+						"amount": "44.85"
+					}
+				],
+				"sum": "44.85"
+			},
+			"tax": "44.85",
+			"total_with_tax": "239.85",
+			"payable": "239.85"
+		}
+	}
+}

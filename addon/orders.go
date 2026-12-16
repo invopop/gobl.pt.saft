@@ -19,6 +19,7 @@ func normalizeOrder(ord *bill.Order) {
 
 	normalizeOrderTax(ord)
 	normalizeOrderValueDate(ord)
+	normalizeDeductions(ord.Discounts, ord.Preceding)
 }
 
 func normalizeOrderTax(ord *bill.Order) {
@@ -82,6 +83,9 @@ func billOrderRules() *rules.Set {
 			rules.Field("total",
 				rules.Assert("07", "must be no less than 0", num.ZeroOrPositive),
 			),
+			rules.Field("payable",
+				rules.Assert("14", "must be no less than 0", num.ZeroOrPositive),
+			),
 		),
 		rules.Assert("08", fmt.Sprintf("tax requires '%s' extension", ExtKeySource),
 			is.Func("tax has source", orderTaxHasSource),
@@ -93,6 +97,25 @@ func billOrderRules() *rules.Set {
 		),
 		rules.Assert("10", "source ref format is invalid",
 			is.FuncError("source ref format", orderSourceRefValid),
+		),
+		// Deductions
+		rules.When(is.Func("has deductions", orderHasDeductions),
+			rules.Assert("11", "discount deductions are only supported in other work documents (OU)",
+				is.Func("deductible work type", orderIsDeductible),
+			),
+			rules.Field("preceding",
+				rules.Assert("12", "discount deductions require a preceding document", is.Present),
+			),
+			rules.Field("totals",
+				rules.Field("taxes",
+					rules.Assert("15", "discount deductions must not exceed the lines taxed at the same rate",
+						is.Func("deductions within rates", deductionsWithinRates),
+					),
+				),
+			),
+		),
+		rules.Assert("13", fmt.Sprintf("discount deduction '%s' must match a preceding document", ExtKeyReference),
+			is.Func("deduction references found", orderDeductionReferencesFound),
 		),
 	)
 }
