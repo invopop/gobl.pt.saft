@@ -168,11 +168,13 @@ func BuildInvoice(ginv *bill.Invoice, p *BuildParams) (*Invoice, error) {
 	// Convert the invoice to EUR if not already in EUR. Keep the original invoice to build
 	// the currency information.
 	ginvOrig := ginv
+	payables := newVATOnlyPayables(ginv)
 	if ginv.Currency != currency.CodeEmpty && ginv.Currency != currency.EUR {
 		var err error
 		if ginv, err = ginv.ConvertInto(currency.EUR); err != nil {
 			return nil, err
 		}
+		payables = payables.convert(currency.MatchExchangeRate(ginvOrig.ExchangeRates, ginvOrig.Currency, currency.EUR))
 	}
 
 	gtt := invoiceTaxTotal(ginv)
@@ -198,11 +200,11 @@ func BuildInvoice(ginv *bill.Invoice, p *BuildParams) (*Invoice, error) {
 		SourceID:         fit(p.SourceID, 30),
 		SystemEntryDate:  p.SystemEntryDate,
 		CustomerID:       customerID(p.Customer),
-		Lines:            buildLines(ginv, p.Products),
-		DocumentTotals:   buildDocumentTotals(ginv, ginvOrig),
+		Lines:            buildLines(ginv, p.Products, payables),
+		DocumentTotals:   buildDocumentTotals(ginv, ginvOrig, payables),
 		WithholdingTaxes: buildWithholdingTaxes(gtt, ginv.Tax),
 
-		GOBLTaxTotal: gtt,
+		GOBLTaxTotal: vatOnlyTaxTotal(gtt, ginv, payables),
 	}, nil
 }
 
@@ -521,15 +523,17 @@ func validateTotalsPayable(ginv *bill.Invoice) validation.RuleFunc {
 	}
 }
 
-func buildDocumentTotals(ginv *bill.Invoice, ginvOrig *bill.Invoice) *DocumentTotals {
+func buildDocumentTotals(ginv *bill.Invoice, ginvOrig *bill.Invoice, payables vatOnlyPayables) *DocumentTotals {
 	if ginv == nil || ginv.Totals == nil {
 		return nil
 	}
 
+	vatOnly := payables.total()
+
 	return &DocumentTotals{
-		TaxPayable:  taxPayable(ginv),
+		TaxPayable:  taxPayable(ginv, vatOnly),
 		NetTotal:    ginv.Totals.Total.String(),
-		GrossTotal:  ginv.Totals.TotalWithTax.RescaleUp(2).String(), // ensure 2 decimal places (required for sealing)
+		GrossTotal:  addAmounts(ginv.Totals.TotalWithTax, vatOnly).RescaleUp(2).String(), // ensure 2 decimal places (required for sealing)
 		Currency:    buildCurrency(ginvOrig),
 		Payments:    buildInvoicePayments(ginv),
 		Settlements: buildInvoiceSettlements(ginv),
@@ -548,12 +552,12 @@ func buildCurrency(ginv *bill.Invoice) *Currency {
 
 	return &Currency{
 		CurrencyCode:   ginv.Currency.String(),
-		CurrencyAmount: ginv.Totals.TotalWithTax.String(),
+		CurrencyAmount: addAmounts(ginv.Totals.TotalWithTax, newVATOnlyPayables(ginv).total()).String(),
 		ExchangeRate:   rate.Amount.String(),
 	}
 }
 
-func buildLines(ginv *bill.Invoice, prods []*Product) []*Line {
+func buildLines(ginv *bill.Invoice, prods []*Product, payables vatOnlyPayables) []*Line {
 	if ginv == nil {
 		return nil
 	}
@@ -565,7 +569,7 @@ func buildLines(ginv *bill.Invoice, prods []*Product) []*Line {
 
 	lines := make([]*Line, 0, len(prods))
 	for i, gl := range ginv.Lines {
-		lines = append(lines, buildLine(ginv, gl, prods[i]))
+		lines = append(lines, buildLine(ginv, gl, prods[i], payables))
 	}
 	for i, d := range ds {
 		n := len(ginv.Lines) + i
@@ -575,7 +579,7 @@ func buildLines(ginv *bill.Invoice, prods []*Product) []*Line {
 	return lines
 }
 
-func buildLine(ginv *bill.Invoice, gline *bill.Line, prod *Product) *Line {
+func buildLine(ginv *bill.Invoice, gline *bill.Line, prod *Product, payables vatOnlyPayables) *Line {
 	if gline == nil || gline.Item == nil || prod == nil {
 		return nil
 	}
@@ -588,6 +592,7 @@ func buildLine(ginv *bill.Invoice, gline *bill.Line, prod *Product) *Line {
 		Quantity:           gline.Quantity.String(),
 		UnitOfMeasure:      unitOfMeasure(gline),
 		UnitPrice:          unitPrice(gline),
+		TaxBase:            taxBase(gline, payables),
 		TaxPointDate:       taxPointDate(ginv),
 		References:         buildReferences(ginv),
 		Description:        fit(prod.ProductDesc, 200),
@@ -999,7 +1004,7 @@ func settlementAmount(gline *bill.Line) string {
 	return total.String()
 }
 
-func taxPayable(ginv *bill.Invoice) string {
+func taxPayable(ginv *bill.Invoice, vatOnly num.Amount) string {
 	if ginv == nil || ginv.Totals == nil || ginv.Totals.Taxes == nil {
 		return ""
 	}
@@ -1009,7 +1014,7 @@ func taxPayable(ginv *bill.Invoice) string {
 		return ""
 	}
 
-	return vat.Amount.String()
+	return addAmounts(vat.Amount, vatOnly).String()
 }
 
 func amountOrZero(ga *num.Amount) num.Amount {

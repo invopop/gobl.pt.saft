@@ -92,6 +92,7 @@ func buildLineSummaries(lines []*saft.Line) []*atws.LineSummary {
 			TaxPointDate:         line.TaxPointDate,
 			References:           buildReferences(line),
 			DebitCreditIndicator: debitCreditIndicator(line),
+			TotalTaxBase:         line.TaxBase,
 			Amount:               amount(line),
 			Tax:                  buildTax(line),
 			TaxExemptionCode:     line.TaxExemptionCode,
@@ -191,6 +192,9 @@ func compactLineSummaries(lines []*atws.LineSummary) []*atws.LineSummary {
 		cline := findMatchingLineSummary(line, clines)
 		if cline != nil {
 			cline.Amount = sumAmounts(cline.Amount, line.Amount)
+			if cline.TotalTaxBase != "" {
+				cline.TotalTaxBase = sumAmounts(cline.TotalTaxBase, line.TotalTaxBase)
+			}
 		} else {
 			clines = append(clines, line)
 		}
@@ -244,6 +248,9 @@ func matchingLineSummaries(l1, l2 *atws.LineSummary) bool {
 		return false
 	}
 	if l1.TaxExemptionCode != l2.TaxExemptionCode {
+		return false
+	}
+	if (l1.TotalTaxBase == "") != (l2.TotalTaxBase == "") {
 		return false
 	}
 

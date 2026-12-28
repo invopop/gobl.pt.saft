@@ -197,6 +197,39 @@ func billInvoiceRules() *rules.Set {
 		rules.Assert("21", fmt.Sprintf("discount deduction '%s' must match a preceding document", ExtKeyReference),
 			is.Func("deduction references found", invoiceDeductionReferencesFound),
 		),
+		rules.When(is.Func("not a credit or debit note", invoiceIsNotCorrection),
+			rules.Field("lines",
+				rules.Each(
+					rules.Field("taxes",
+						rules.Each(
+							rules.Field("ext",
+								rules.Assert("23",
+									fmt.Sprintf("'%s' is only allowed in credit and debit notes", ExtKeyTaxPayable),
+									tax.ExtensionsExclude(ExtKeyTaxPayable),
+								),
+							),
+						),
+					),
+				),
+			),
+		),
+		rules.When(is.Func("has VAT-only lines", invoiceHasTaxPayable),
+			rules.Field("lines",
+				rules.Each(
+					rules.Assert("24",
+						fmt.Sprintf("all lines must set '%s' when any line does", ExtKeyTaxPayable),
+						is.Func("has VAT tax payable", lineHasTaxPayable),
+					),
+				),
+			),
+			rules.Field("totals",
+				rules.Field("total",
+					rules.Assert("25", fmt.Sprintf("must be 0 when '%s' is set", ExtKeyTaxPayable),
+						num.Equals(num.AmountZero),
+					),
+				),
+			),
+		),
 	)
 }
 
@@ -259,6 +292,30 @@ func invoiceCodeFormatValid(val any) error {
 func invoiceIsReceipt(val any) bool {
 	inv, ok := val.(*bill.Invoice)
 	return ok && inv != nil && isInvoiceReceipt(inv)
+}
+
+func invoiceIsNotCorrection(val any) bool {
+	inv, ok := val.(*bill.Invoice)
+	if !ok || inv == nil {
+		return false
+	}
+
+	return !invoiceDocType(inv).In(InvoiceTypeCreditNote, InvoiceTypeDebitNote)
+}
+
+func invoiceHasTaxPayable(val any) bool {
+	inv, ok := val.(*bill.Invoice)
+	if !ok || inv == nil {
+		return false
+	}
+
+	for _, line := range inv.Lines {
+		if lineHasTaxPayable(line) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // invoiceTaxHasSource checks that the tax extensions include the source key.

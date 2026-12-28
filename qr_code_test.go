@@ -5,11 +5,14 @@ import (
 
 	saft "github.com/invopop/gobl.pt.saft"
 	"github.com/invopop/gobl.pt.saft/addon"
+	"github.com/invopop/gobl.pt.saft/test"
+	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/num"
 	"github.com/invopop/gobl/regimes/pt"
 	"github.com/invopop/gobl/tax"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestBuildQRCode(t *testing.T) {
@@ -64,6 +67,27 @@ func TestBuildQRCode(t *testing.T) {
 	}
 	atcud := "AAJFJ3N5YS-123"
 	swCertNum := 456
+
+	t.Run("VAT-only credit note", func(t *testing.T) {
+		env, err := test.LoadEnvelope("credit-note-vat-only.json")
+		require.NoError(t, err)
+
+		doc, err := saft.BuildInvoice(env.Extract().(*bill.Invoice), &saft.BuildParams{
+			Products: []*saft.Product{{}},
+		})
+		require.NoError(t, err)
+
+		qr := saft.BuildQRCode(&saft.BuildQRCodeParams{
+			Supplier:  sup,
+			Customer:  cus,
+			Document:  doc,
+			ATCUD:     atcud,
+			Signature: sig,
+			SWCertNum: swCertNum,
+		})
+
+		assert.Contains(t, qr, "*I1:PT*I7:0.00*I8:17.00*N:17.00*O:17.00*")
+	})
 
 	t.Run("General case (Invoice)", func(t *testing.T) {
 		doc := invoice()

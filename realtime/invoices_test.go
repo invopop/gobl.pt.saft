@@ -192,6 +192,43 @@ func TestBuildRegisterInvoiceLineSummaries(t *testing.T) {
 		}
 	})
 
+	t.Run("VAT-only lines are compacted with their tax base", func(t *testing.T) {
+		af := generateAuditFile(t)
+
+		l1 := baseLine("0.00")
+		l1.TaxBase = "73.91"
+		l2 := baseLine("0.00")
+		l2.TaxBase = "10.00"
+		af.SourceDocuments.SalesInvoices.Invoices[0].Lines = []*saft.Line{l1, l2}
+
+		res, err := realtime.BuildRegisterInvoice(af)
+		require.NoError(t, err)
+
+		if assert.Len(t, res.InvoiceData.LineSummaries, 1) {
+			assert.Equal(t, "83.91", res.InvoiceData.LineSummaries[0].TotalTaxBase)
+			assert.Equal(t, "0.00", res.InvoiceData.LineSummaries[0].Amount)
+		}
+	})
+
+	t.Run("VAT-only lines are not compacted with regular lines", func(t *testing.T) {
+		af := generateAuditFile(t)
+
+		l1 := baseLine("100.00")
+		l2 := baseLine("0.00")
+		l2.TaxBase = "73.91"
+		af.SourceDocuments.SalesInvoices.Invoices[0].Lines = []*saft.Line{l1, l2}
+
+		res, err := realtime.BuildRegisterInvoice(af)
+		require.NoError(t, err)
+
+		if assert.Len(t, res.InvoiceData.LineSummaries, 2) {
+			assert.Empty(t, res.InvoiceData.LineSummaries[0].TotalTaxBase)
+			assert.Equal(t, "100.00", res.InvoiceData.LineSummaries[0].Amount)
+			assert.Equal(t, "73.91", res.InvoiceData.LineSummaries[1].TotalTaxBase)
+			assert.Equal(t, "0.00", res.InvoiceData.LineSummaries[1].Amount)
+		}
+	})
+
 	t.Run("Lines with different tax codes are not compacted", func(t *testing.T) {
 		af := generateAuditFile(t)
 

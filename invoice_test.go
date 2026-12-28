@@ -494,6 +494,104 @@ func TestBuildInvoice(t *testing.T) {
 		}
 	})
 
+	t.Run("VAT-only credit note", func(t *testing.T) {
+		env, err := test.LoadEnvelope("credit-note-vat-only.json")
+		require.NoError(t, err)
+
+		inv := env.Extract().(*bill.Invoice)
+
+		i, err := saft.BuildInvoice(inv, &saft.BuildParams{
+			Products: []*saft.Product{{}},
+		})
+		require.NoError(t, err)
+
+		require.Len(t, i.Lines, 1)
+		assert.Equal(t, "0.00", i.Lines[0].UnitPrice)
+		assert.Equal(t, "73.91", i.Lines[0].TaxBase)
+		assert.Equal(t, "0.00", i.Lines[0].DebitAmount)
+		assert.Empty(t, i.Lines[0].CreditAmount)
+
+		if dt := i.DocumentTotals; assert.NotNil(t, dt) {
+			assert.Equal(t, "17.00", dt.TaxPayable)
+			assert.Equal(t, "0.00", dt.NetTotal)
+			assert.Equal(t, "17.00", dt.GrossTotal)
+			assert.Nil(t, dt.Currency)
+		}
+
+		vat := i.GetTaxTotal().Category(tax.CategoryVAT)
+		if assert.NotNil(t, vat) && assert.Len(t, vat.Rates, 1) {
+			assert.Equal(t, "17.00", vat.Amount.String())
+			assert.Equal(t, "17.00", vat.Rates[0].Amount.String())
+			assert.Equal(t, "0.00", vat.Rates[0].Base.String())
+		}
+		assert.Equal(t, "0.00", inv.Totals.Taxes.Category(tax.CategoryVAT).Amount.String(), "GOBL totals must not change")
+	})
+
+	t.Run("VAT-only debit note", func(t *testing.T) {
+		env, err := test.LoadEnvelope("credit-note-vat-only.json")
+		require.NoError(t, err)
+
+		inv := env.Extract().(*bill.Invoice)
+		inv.Tax.Ext = inv.Tax.Ext.Set(addon.ExtKeyInvoiceType, addon.InvoiceTypeDebitNote)
+
+		i, err := saft.BuildInvoice(inv, &saft.BuildParams{
+			Products: []*saft.Product{{}},
+		})
+		require.NoError(t, err)
+
+		require.Len(t, i.Lines, 1)
+		assert.Equal(t, "73.91", i.Lines[0].TaxBase)
+		assert.Equal(t, "0.00", i.Lines[0].CreditAmount)
+		assert.Empty(t, i.Lines[0].DebitAmount)
+	})
+
+	t.Run("VAT-only line with quantity", func(t *testing.T) {
+		env, err := test.LoadEnvelope("credit-note-vat-only.json")
+		require.NoError(t, err)
+
+		inv := env.Extract().(*bill.Invoice)
+		inv.Lines[0].Quantity = num.MakeAmount(3, 0)
+
+		i, err := saft.BuildInvoice(inv, &saft.BuildParams{
+			Products: []*saft.Product{{}},
+		})
+		require.NoError(t, err)
+
+		require.Len(t, i.Lines, 1)
+		assert.Equal(t, "24.64", i.Lines[0].TaxBase)
+		assert.Equal(t, "17.00", i.DocumentTotals.TaxPayable)
+	})
+
+	t.Run("VAT-only foreign currency", func(t *testing.T) {
+		env, err := test.LoadEnvelope("credit-note-vat-only.json")
+		require.NoError(t, err)
+
+		inv := env.Extract().(*bill.Invoice)
+		inv.Currency = currency.USD
+		inv.ExchangeRates = []*currency.ExchangeRate{
+			{
+				From:   currency.USD,
+				To:     currency.EUR,
+				Amount: num.MakeAmount(123, 2),
+			},
+		}
+
+		i, err := saft.BuildInvoice(inv, &saft.BuildParams{
+			Products: []*saft.Product{{}},
+		})
+		require.NoError(t, err)
+
+		require.Len(t, i.Lines, 1)
+		assert.Equal(t, "90.91", i.Lines[0].TaxBase)
+		if dt := i.DocumentTotals; assert.NotNil(t, dt) {
+			assert.Equal(t, "20.91", dt.TaxPayable)
+			assert.Equal(t, "20.91", dt.GrossTotal)
+			if curr := dt.Currency; assert.NotNil(t, curr) {
+				assert.Equal(t, "17.00", curr.CurrencyAmount)
+			}
+		}
+	})
+
 	t.Run("Credit sale", func(t *testing.T) {
 		env, err := test.LoadEnvelope("invoice-b2b.json")
 		require.NoError(t, err)

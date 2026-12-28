@@ -7,6 +7,7 @@ import (
 	"github.com/invopop/gobl.pt.saft/addon"
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/currency"
+	"github.com/invopop/gobl/num"
 	"github.com/invopop/gobl/tax"
 	"github.com/invopop/validation"
 )
@@ -96,7 +97,7 @@ func BuildWorkDocumentFromInvoice(ginv *bill.Invoice, p *BuildParams) (*WorkDocu
 		SourceID:        fit(p.SourceID, 30),
 		SystemEntryDate: p.SystemEntryDate,
 		CustomerID:      customerID(p.Customer),
-		Lines:           buildLines(ginv, p.Products),
+		Lines:           buildLines(ginv, p.Products, nil),
 		DocumentTotals:  buildWorkDocumentTotals(ginv, ginvOrig),
 
 		GOBLTaxTotal: invoiceTaxTotal(ginv),
@@ -258,7 +259,7 @@ func buildWorkDocumentTotals(ginv *bill.Invoice, ginvOrig *bill.Invoice) *WorkDo
 	}
 
 	return &WorkDocumentTotals{
-		TaxPayable: taxPayable(ginv),
+		TaxPayable: taxPayable(ginv, num.AmountZero),
 		NetTotal:   ginv.Totals.Total.String(),
 		GrossTotal: ginv.Totals.TotalWithTax.RescaleUp(2).String(), // ensure 2 decimal places (required for sealing)
 		Currency:   buildCurrency(ginvOrig),

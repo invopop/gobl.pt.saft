@@ -319,6 +319,75 @@ func TestTaxComboValidate(t *testing.T) {
 		assert.NoError(t, err)
 	})
 
+	t.Run("valid tax payable", func(t *testing.T) {
+		combo := vatOnlyCombo("17.00")
+		err := rules.Validate(combo, withAddonContext())
+		assert.NoError(t, err)
+	})
+
+	t.Run("tax payable not an amount", func(t *testing.T) {
+		combo := vatOnlyCombo("ABC")
+		err := rules.Validate(combo, withAddonContext())
+		assert.ErrorContains(t, err, "'pt-saft-tax-payable' must be a positive amount")
+	})
+
+	t.Run("tax payable zero", func(t *testing.T) {
+		combo := vatOnlyCombo("0.00")
+		err := rules.Validate(combo, withAddonContext())
+		assert.ErrorContains(t, err, "'pt-saft-tax-payable' must be a positive amount")
+	})
+
+	t.Run("tax payable with non-standard key", func(t *testing.T) {
+		combo := vatOnlyCombo("17.00")
+		combo.Key = tax.KeyExempt
+		err := rules.Validate(combo, withAddonContext())
+		assert.ErrorContains(t, err, "must be 'standard' when 'pt-saft-tax-payable' is set")
+	})
+
+	t.Run("tax payable without percent", func(t *testing.T) {
+		combo := vatOnlyCombo("17.00")
+		combo.Percent = nil
+		err := rules.Validate(combo, withAddonContext())
+		assert.ErrorContains(t, err, "percent must be greater than 0 when 'pt-saft-tax-payable' is set")
+	})
+
+	t.Run("tax payable with zero percent", func(t *testing.T) {
+		combo := vatOnlyCombo("17.00")
+		combo.Percent = num.NewPercentage(0, 3)
+		err := rules.Validate(combo, withAddonContext())
+		assert.ErrorContains(t, err, "percent must be greater than 0 when 'pt-saft-tax-payable' is set")
+	})
+}
+
+func TestTaxPayable(t *testing.T) {
+	t.Run("valid amount", func(t *testing.T) {
+		amount, ok := addon.TaxPayable(tax.ExtensionsOf(cbc.CodeMap{addon.ExtKeyTaxPayable: "17"}))
+		assert.True(t, ok)
+		assert.Equal(t, "17", amount.String())
+	})
+
+	t.Run("missing", func(t *testing.T) {
+		_, ok := addon.TaxPayable(tax.ExtensionsOf(cbc.CodeMap{}))
+		assert.False(t, ok)
+	})
+
+	t.Run("negative", func(t *testing.T) {
+		_, ok := addon.TaxPayable(tax.ExtensionsOf(cbc.CodeMap{addon.ExtKeyTaxPayable: "-17"}))
+		assert.False(t, ok)
+	})
+}
+
+func vatOnlyCombo(payable cbc.Code) *tax.Combo {
+	return &tax.Combo{
+		Category: tax.CategoryVAT,
+		Key:      tax.KeyStandard,
+		Percent:  num.NewPercentage(230, 3),
+		Ext: tax.ExtensionsOf(cbc.CodeMap{
+			pt.ExtKeyRegion:        "PT",
+			addon.ExtKeyTaxRate:    "NOR",
+			addon.ExtKeyTaxPayable: payable,
+		}),
+	}
 }
 
 func TestCategoryTotalValidation(t *testing.T) {
