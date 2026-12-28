@@ -1,0 +1,36 @@
+$schema: https://gobl.org/draft-0/bill/invoice
+$addons: ["pt-saft-v1"]
+uuid: "0195a1c2-7d3e-7000-8c41-2f6b9e0d4a11"
+type: credit-note
+currency: EUR
+series: "NC SERIES-A"
+code: "2"
+preceding:
+  - series: "FT SERIES-A"
+    code: "1"
+    issue_date: "2027-01-05"
+    reason: "Wrong VAT rate charged"
+issue_date: "2027-01-10"
+supplier:
+  tax_id:
+    country: PT
+    code: "545259045"
+  name: Hotelzinho
+  addresses:
+    - street: Rua do Hotelzinho
+      code: 1000-000
+      locality: Lisboa
+customer:
+  name: Maria Santos Silva
+lines:
+  - i: 1
+    quantity: 1
+    item:
+      name: VAT regularization
+      price: "0.00"
+    taxes:
+      - cat: VAT
+        rate: general
+        ext:
+          pt-region: PT
+          pt-saft-tax-payable: "17.00"

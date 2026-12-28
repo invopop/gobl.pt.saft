@@ -69,7 +69,31 @@ func billLineRules() *rules.Set {
 		rules.Assert("05", "exemption notes invalid",
 			is.FuncError("exemption notes", lineExemptionNotesValid),
 		),
+		rules.When(is.Func("has VAT tax payable", lineHasTaxPayable),
+			rules.Field("item",
+				rules.Field("price",
+					rules.Assert("06", fmt.Sprintf("must be 0 when '%s' is set", ExtKeyTaxPayable),
+						num.Equals(num.AmountZero),
+					),
+				),
+			),
+			rules.Field("total",
+				rules.Assert("07", fmt.Sprintf("must be 0 when '%s' is set", ExtKeyTaxPayable),
+					num.Equals(num.AmountZero),
+				),
+			),
+		),
 	)
+}
+
+func lineHasTaxPayable(val any) bool {
+	line, ok := val.(*bill.Line)
+	if !ok || line == nil {
+		return false
+	}
+
+	vat := line.Taxes.Get(tax.CategoryVAT)
+	return vat != nil && vat.Ext.Has(ExtKeyTaxPayable)
 }
 
 // lineExemptionNotesValid validates exemption notes for a line.

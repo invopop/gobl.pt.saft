@@ -69,6 +69,33 @@ func validInvoice() *bill.Invoice {
 	}
 }
 
+func vatOnlyInvoice(docType cbc.Code) *bill.Invoice {
+	inv := validInvoice()
+	inv.Series = cbc.Code(docType.String() + " SERIES-A")
+	inv.Tax.Ext = inv.Tax.Ext.Set(addon.ExtKeyInvoiceType, docType)
+	switch docType {
+	case addon.InvoiceTypeCreditNote:
+		inv.Type = bill.InvoiceTypeCreditNote
+	case addon.InvoiceTypeDebitNote:
+		inv.Type = bill.InvoiceTypeDebitNote
+	}
+	if docType != addon.InvoiceTypeStandard {
+		inv.Preceding = []*org.DocumentRef{
+			{
+				Series:    "FT SERIES-A",
+				Code:      "1",
+				IssueDate: cal.NewDate(2022, 12, 1),
+				Reason:    "Wrong VAT rate",
+			},
+		}
+	}
+	inv.Lines[0].Item.Price = num.NewAmount(0, 2)
+	inv.Lines[0].Taxes[0].Ext = tax.ExtensionsOf(cbc.CodeMap{
+		addon.ExtKeyTaxPayable: "17.00",
+	})
+	return inv
+}
+
 func calculatedInvoice(t *testing.T) *bill.Invoice {
 	t.Helper()
 	inv := validInvoice()
@@ -122,6 +149,60 @@ func TestInvoiceValidation(t *testing.T) {
 		inv := calculatedInvoice(t)
 		inv.Lines[0].Taxes = nil
 		assert.ErrorContains(t, rules.Validate(inv), "line taxes must include VAT category")
+	})
+
+	t.Run("tax payable on credit note", func(t *testing.T) {
+		inv := vatOnlyInvoice(addon.InvoiceTypeCreditNote)
+		require.NoError(t, inv.Calculate())
+		assert.NoError(t, rules.Validate(inv))
+	})
+
+	t.Run("tax payable on debit note", func(t *testing.T) {
+		inv := vatOnlyInvoice(addon.InvoiceTypeDebitNote)
+		require.NoError(t, inv.Calculate())
+		assert.NoError(t, rules.Validate(inv))
+	})
+
+	t.Run("tax payable on standard invoice", func(t *testing.T) {
+		inv := vatOnlyInvoice(addon.InvoiceTypeStandard)
+		require.NoError(t, inv.Calculate())
+		assert.ErrorContains(t, rules.Validate(inv), "'pt-saft-tax-payable' is only allowed in credit and debit notes")
+	})
+
+	t.Run("VAT-only lines mixed with a normal line", func(t *testing.T) {
+		inv := vatOnlyInvoice(addon.InvoiceTypeCreditNote)
+		inv.Lines = append(inv.Lines, validInvoice().Lines[0])
+		require.NoError(t, inv.Calculate())
+		err := rules.Validate(inv)
+		assert.ErrorContains(t, err, "GOBL-PT-SAFT-BILL-INVOICE-24")
+		assert.ErrorContains(t, err, "all lines must set 'pt-saft-tax-payable' when any line does")
+	})
+
+	t.Run("VAT-only lines with a document charge", func(t *testing.T) {
+		inv := vatOnlyInvoice(addon.InvoiceTypeCreditNote)
+		inv.Charges = []*bill.Charge{
+			{
+				Amount: num.MakeAmount(500, 2),
+				Taxes: tax.Set{
+					{
+						Category: "VAT",
+						Rate:     "general",
+					},
+				},
+			},
+		}
+		require.NoError(t, inv.Calculate())
+		err := rules.Validate(inv)
+		assert.ErrorContains(t, err, "GOBL-PT-SAFT-BILL-INVOICE-25")
+		assert.ErrorContains(t, err, "must be 0 when 'pt-saft-tax-payable' is set")
+	})
+
+	t.Run("all lines VAT-only", func(t *testing.T) {
+		inv := vatOnlyInvoice(addon.InvoiceTypeCreditNote)
+		second := vatOnlyInvoice(addon.InvoiceTypeCreditNote).Lines[0]
+		inv.Lines = append(inv.Lines, second)
+		require.NoError(t, inv.Calculate())
+		assert.NoError(t, rules.Validate(inv))
 	})
 
 	t.Run("non-EUR currency without exchange rates", func(t *testing.T) {

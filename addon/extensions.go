@@ -16,6 +16,7 @@ const (
 	ExtKeySourceRef    cbc.Key = "pt-saft-source-ref"
 	ExtKeyCashVAT      cbc.Key = "pt-saft-cash-vat"
 	ExtKeyReference    cbc.Key = "pt-saft-reference"
+	ExtKeyTaxPayable   cbc.Key = "pt-saft-tax-payable"
 
 	// Document types extensions
 	ExtKeyInvoiceType  cbc.Key = "pt-saft-invoice-type"
@@ -1574,6 +1575,58 @@ var extensions = []*cbc.Definition{
 					i18n.PT: "Adesão ao regime de IVA de Caixa",
 				},
 			},
+		},
+	},
+	{
+		Key: ExtKeyTaxPayable,
+		Name: i18n.String{
+			i18n.EN: "VAT-only Tax Payable",
+			i18n.PT: "Imposto a regularizar",
+		},
+		Desc: i18n.String{
+			i18n.EN: here.Doc(`
+				GOBL provides the ~pt-saft-tax-payable~ extension to issue credit or debit notes that
+				correct only the VAT of a previous invoice, for example when the wrong VAT rate was
+				applied, as described in the AT's FAQ #2958.
+
+				Set it on the VAT tax combo of a line with the VAT amount to regularize. The line's item
+				price must be 0, the quantity greater than 0, and the VAT key ~standard~ with a percent
+				greater than 0. It can only be used in credit notes (~NC~) and debit notes (~ND~).
+
+				The SAF-T conversion uses this amount to derive the line's ~TaxBase~ (amount divided by
+				the line's VAT percent and quantity) and adds it to the document's ~TaxPayable~ and
+				~GrossTotal~. GOBL's own totals keep the VAT of these lines at 0.
+
+				Example:
+
+				~~~js
+				{
+					"$schema": "https://gobl.org/draft-0/bill/invoice",
+					"type": "credit-note",
+					// ...
+					"lines": [
+						{
+							"quantity": "1",
+							"item": {
+								"name": "VAT regularization",
+								"price": "0.00"
+							},
+							"taxes": [
+								{
+									"cat": "VAT",
+									"rate": "general",
+									"ext": {
+										"pt-region": "PT",
+										"pt-saft-tax-payable": "17.00"
+									}
+								}
+							]
+						}
+					],
+					// ...
+				}
+				~~~
+			`),
 		},
 	},
 }

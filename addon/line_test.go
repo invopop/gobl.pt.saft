@@ -237,6 +237,66 @@ func TestLineValidation(t *testing.T) {
 		assert.ErrorContains(t, err, "exemption notes invalid")
 	})
 
+	t.Run("VAT-only line with zero price", func(t *testing.T) {
+		line := validLine()
+		line.Item.Price = num.NewAmount(0, 2)
+		line.Sum = num.NewAmount(0, 2)
+		line.Total = num.NewAmount(0, 2)
+		line.Taxes = tax.Set{
+			{
+				Category: tax.CategoryVAT,
+				Key:      tax.KeyStandard,
+				Percent:  num.NewPercentage(230, 3),
+				Ext: tax.ExtensionsOf(cbc.CodeMap{
+					"pt-region":            "PT",
+					addon.ExtKeyTaxRate:    addon.TaxRateNormal,
+					addon.ExtKeyTaxPayable: "17.00",
+				}),
+			},
+		}
+		assert.NoError(t, rules.Validate(line, withAddonContext()))
+	})
+
+	t.Run("VAT-only line with price", func(t *testing.T) {
+		line := validLine()
+		line.Item.Price = num.NewAmount(1000, 2)
+		line.Taxes = tax.Set{
+			{
+				Category: tax.CategoryVAT,
+				Ext: tax.ExtensionsOf(cbc.CodeMap{
+					addon.ExtKeyTaxPayable: "17.00",
+				}),
+			},
+		}
+		err := rules.Validate(line, withAddonContext())
+		assert.ErrorContains(t, err, "must be 0 when 'pt-saft-tax-payable' is set")
+	})
+
+	t.Run("VAT-only line with zero price and a charge", func(t *testing.T) {
+		line := validLine()
+		line.Item.Price = num.NewAmount(0, 2)
+		line.Sum = num.NewAmount(0, 2)
+		line.Total = num.NewAmount(500, 2)
+		line.Charges = []*bill.LineCharge{
+			{Amount: num.MakeAmount(500, 2)},
+		}
+		line.Taxes = tax.Set{
+			{
+				Category: tax.CategoryVAT,
+				Key:      tax.KeyStandard,
+				Percent:  num.NewPercentage(230, 3),
+				Ext: tax.ExtensionsOf(cbc.CodeMap{
+					"pt-region":            "PT",
+					addon.ExtKeyTaxRate:    addon.TaxRateNormal,
+					addon.ExtKeyTaxPayable: "17.00",
+				}),
+			},
+		}
+		err := rules.Validate(line, withAddonContext())
+		assert.ErrorContains(t, err, "total")
+		assert.ErrorContains(t, err, "must be 0 when 'pt-saft-tax-payable' is set")
+	})
+
 	t.Run("line with too many exemption notes", func(t *testing.T) {
 		line := validLine()
 		line.Taxes = tax.Set{

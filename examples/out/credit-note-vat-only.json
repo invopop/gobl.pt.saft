@@ -1,0 +1,113 @@
+{
+	"$schema": "https://gobl.org/draft-0/envelope",
+	"head": {
+		"uuid": "8a51fd30-2a27-11ee-be56-0242ac120002",
+		"dig": {
+			"alg": "sha256",
+			"val": "7a7c9326d965427d88d67bce32191e1e4981e479a1cb8dd0ae90e3194b9e9b18"
+		}
+	},
+	"doc": {
+		"$schema": "https://gobl.org/draft-0/bill/invoice",
+		"$regime": "PT",
+		"$addons": [
+			"pt-saft-v1"
+		],
+		"uuid": "0195a1c2-7d3e-7000-8c41-2f6b9e0d4a11",
+		"type": "credit-note",
+		"series": "NC SERIES-A",
+		"code": "2",
+		"issue_date": "2027-01-10",
+		"value_date": "2027-01-10",
+		"currency": "EUR",
+		"preceding": [
+			{
+				"issue_date": "2027-01-05",
+				"series": "FT SERIES-A",
+				"code": "1",
+				"reason": "Wrong VAT rate charged"
+			}
+		],
+		"tax": {
+			"ext": {
+				"pt-saft-invoice-type": "NC",
+				"pt-saft-source": "P"
+			}
+		},
+		"supplier": {
+			"name": "Hotelzinho",
+			"tax_id": {
+				"country": "PT",
+				"code": "545259045"
+			},
+			"addresses": [
+				{
+					"street": "Rua do Hotelzinho",
+					"locality": "Lisboa",
+					"code": "1000-000"
+				}
+			]
+		},
+		"customer": {
+			"name": "Maria Santos Silva"
+		},
+		"lines": [
+			{
+				"i": 1,
+				"quantity": "1",
+				"item": {
+					"name": "VAT regularization",
+					"price": "0.00",
+					"unit": "one",
+					"ext": {
+						"pt-saft-product-type": "S"
+					}
+				},
+				"sum": "0.00",
+				"taxes": [
+					{
+						"cat": "VAT",
+						"key": "standard",
+						"rate": "general",
+						"percent": "23.0%",
+						"ext": {
+							"pt-region": "PT",
+							"pt-saft-tax-payable": "17.00",
+							"pt-saft-tax-rate": "NOR"
+						}
+					}
+				],
+				"total": "0.00"
+			}
+		],
+		"totals": {
+			"sum": "0.00",
+			"total": "0.00",
+			"taxes": {
+				"categories": [
+					{
+						"code": "VAT",
+						"rates": [
+							{
+								"key": "standard",
+								"ext": {
+									"pt-region": "PT",
+									"pt-saft-tax-payable": "17.00",
+									"pt-saft-tax-rate": "NOR"
+								},
+								"base": "0.00",
+								"percent": "23.0%",
+								"amount": "0.00"
+							}
+						],
+						"amount": "0.00"
+					}
+				],
+				"sum": "0.00"
+			},
+			"tax": "0.00",
+			"total_with_tax": "0.00",
+			"payable": "0.00"
+		}
+	}
+}

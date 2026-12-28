@@ -1,8 +1,11 @@
 package addon
 
 import (
+	"fmt"
+
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/l10n"
+	"github.com/invopop/gobl/num"
 	"github.com/invopop/gobl/regimes/pt"
 	"github.com/invopop/gobl/rules"
 	"github.com/invopop/gobl/rules/is"
@@ -129,6 +132,21 @@ func taxComboRules() *rules.Set {
 					is.Func("exempt requires exemption", vatExtExemptRequiresExemption),
 				),
 			),
+			rules.When(is.Func("has tax payable", taxComboHasTaxPayable),
+				rules.Field("ext",
+					rules.Assert("03", fmt.Sprintf("'%s' must be a positive amount", ExtKeyTaxPayable),
+						is.Func("tax payable is positive", vatExtTaxPayablePositive),
+					),
+				),
+				rules.Field("key",
+					rules.Assert("04", fmt.Sprintf("must be '%s' when '%s' is set", tax.KeyStandard, ExtKeyTaxPayable),
+						is.In(tax.KeyStandard),
+					),
+				),
+				rules.Assert("05", fmt.Sprintf("percent must be greater than 0 when '%s' is set", ExtKeyTaxPayable),
+					is.Func("percent is positive", taxComboPercentPositive),
+				),
+			),
 		),
 	)
 }
@@ -156,6 +174,45 @@ func categoryTotalRules() *rules.Set {
 func taxComboIsVAT(val any) bool {
 	c, ok := val.(*tax.Combo)
 	return ok && c != nil && c.Category == tax.CategoryVAT
+}
+
+func taxComboHasTaxPayable(val any) bool {
+	c, ok := val.(*tax.Combo)
+	return ok && c != nil && c.Ext.Has(ExtKeyTaxPayable)
+}
+
+func vatExtTaxPayablePositive(val any) bool {
+	ext, ok := tax.ExtensionsFromValue(val)
+	if !ok {
+		return true
+	}
+
+	_, ok = TaxPayable(ext)
+	return ok
+}
+
+func taxComboPercentPositive(val any) bool {
+	c, ok := val.(*tax.Combo)
+	if !ok || c == nil {
+		return true
+	}
+
+	return c.Percent != nil && c.Percent.Base().IsPositive()
+}
+
+// TaxPayable returns the positive VAT amount set with the pt-saft-tax-payable extension.
+func TaxPayable(ext tax.Extensions) (num.Amount, bool) {
+	code := ext.Get(ExtKeyTaxPayable)
+	if code == cbc.CodeEmpty {
+		return num.AmountZero, false
+	}
+
+	amount, err := num.AmountFromString(code.String())
+	if err != nil || !amount.IsPositive() {
+		return num.AmountZero, false
+	}
+
+	return amount, true
 }
 
 // categoryTotalIsVAT checks if the category total is for the VAT category.
